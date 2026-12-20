@@ -1,0 +1,29 @@
+[Unit]
+Description=Nadi triage dashboard
+After=network.target
+
+[Service]
+# run as an unprivileged user, never root
+User=nadi
+Group=nadi
+WorkingDirectory=/opt/nadi
+# localhost only: Caddy/nginx in front terminates HTTPS
+Environment=NADI_HOST=127.0.0.1
+Environment=NADI_PORT=8000
+Environment=NADI_TRUST_PROXY=1
+Environment=NADI_HTTPS=1
+# set a real password here (chmod 600 this file) or use an
+# EnvironmentFile outside the repo. Never commit a real one.
+Environment=NADI_DASHBOARD_PASSWORD=CHANGE_ME
+ExecStart=/usr/bin/python3 -m nadi --db /var/lib/nadi/nadi.db serve
+Restart=on-failure
+RestartSec=5
+# sandboxing: the app only needs its db directory
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/nadi
+
+[Install]
+WantedBy=multi-user.target

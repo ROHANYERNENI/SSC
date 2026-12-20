@@ -1,0 +1,22 @@
+# Replace with your domain. Caddy gets a free Let's Encrypt
+# certificate automatically and redirects HTTP to HTTPS.
+nadi.example.com {
+	# modern TLS only
+	tls {
+		protocols tls1.2 tls1.3
+	}
+	# HSTS: browsers refuse plain HTTP for this domain afterwards.
+	# This is the main defence against SSL-stripping downgrades.
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	# the app sets its own security headers too; strip anything
+	# that leaks server details
+	header -Server
+	reverse_proxy 127.0.0.1:8000 {
+		# pass the real client IP/proto; the app only trusts
+		# these because NADI_TRUST_PROXY=1 and it binds localhost
+		header_up X-Real-IP {remote_host}
+	}
+	request_body {
+		max_size 64KB
+	}
+}
