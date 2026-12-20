@@ -1,192 +1,122 @@
-# Nadi
+# Torch
 
-**An offline AI triage companion for rural health workers.**
+Save their voices before the light goes out.
 
-> *Nadi* means "pulse" in Hindi and Telugu. Checking the pulse is the oldest
-> triage tool there is. This is my attempt at a digital one.
+Grandparents' stories die with them. Nobody records them, because "someday"
+never comes, until the voice is gone. Torch makes it one question and one
+tap: the app asks, they talk, and their voice goes on a shelf that lives
+only on your phone.
 
-## Why I built this
+It is also a small ritual. Torch Mode turns on the real iPhone flashlight,
+dims everything down, and gives you one good question to ask whoever is
+sitting with you in the dark, the way families used to talk during a power
+cut. If a good story starts, record it right there.
 
-Most AI health tools quietly assume three things: internet, an API
-key, and a patient who describes symptoms in clean English. A rural
-clinic in India often has none of those. What it has is a queue of
-40 people, one health worker, and patients saying things like
-*"3 din se bukhar hai, thand lag rahi hai"* or
-*"jvaram ledu, kaani daggu undi"*.
+This is a prototype for the Swift Student Challenge. Placeholder name,
+real idea.
 
-The hard question in that queue isn't really "what disease is this?"
-It's **"who needs to be seen first?"** That's the question Nadi
-answers. It ranks the queue, explains its reasoning in plain words,
-and works completely offline on whatever old laptop the clinic has.
-No accounts, no cloud, no patient data leaving the building.
+## Features
 
-## Try it
+- **Voice time capsule.** Guided question prompts, voice recording, and a
+  shelf of story cards with who spoke, what they were asked, the date, and
+  the length. Tap a card's play button to hear them again. Long-press a
+  card to delete it.
+- **Torch Mode.** The real flashlight, a calm dark screen, and swipeable
+  question cards. Record an answer without leaving the dark.
+- **Shadow puppets.** Simple hand-shape guides (dog, bird, rabbit, deer)
+  to try against a wall with the torch on.
+- **Private by design.** No account, no cloud, no tracking. Recordings and
+  story cards stay in the app's Documents folder on the device.
+- **Sample cards.** First launch shows two clearly marked text-only sample
+  cards, so the shelf is not empty. No fake voices.
 
-No dependencies. Python 3.9+ standard library only.
+## Design
 
-```bash
-git clone <this-repo>
-cd nadi
-python3 -m nadi demo
-```
+Built following Apple's Human Interface Guidelines: standard tab bar and
+navigation, SF Symbols, Dynamic Type, VoiceOver labels, 44pt-plus touch
+targets, and a dark appearance that suits the torch idea.
 
-```
-Loading sample patients into a demo queue...
+The interface uses **Liquid Glass** materials for cards, buttons, and the
+torch controls, designed for **iOS 27.3** (Liquid Glass APIs arrived with
+iOS 26). Availability checks fall back to frosted materials on older iOS,
+so the prototype still runs on iOS 17 and later, but glass is the intended
+look. Use a current Xcode so the Liquid Glass APIs are available.
 
-Queue after everyone arrives (note the order is NOT arrival order):
-  1. Ramesh       [URGENT]    score 85.0   Possible heart attack
-  2. Kiran        [URGENT]    score 85.0   Snakebite
-  3. Sita         [HIGH]        score 74.2   Pre-eclampsia (pregnancy)
-  4. Imran        [HIGH]        score 52.0   Diarrhoea with dehydration
-  5. Lakshmi      [HIGH]        score 50.0   Malaria
-  6. Venkatesh    [HIGH]        score 50.0   Tuberculosis (TB)
-  7. Anitha       [LOW]          score 14.0   Viral fever / common cold
-  8. Priya        [LOW]          score 9.0    Viral fever / common cold
-```
+## Run it in Xcode
 
-Assess one patient (Hinglish works):
+You need a Mac with a current Xcode (one that supports Liquid Glass,
+iOS 26 SDK or later; the app itself targets iOS 17+).
 
-```bash
-python3 -m nadi assess "3 din se bukhar hai, thand lag rahi hai, sir dard bhi"
-```
+1. Clone the repo:
 
-Run a real queue, or the dashboard:
+   ```sh
+   git clone https://github.com/ROHANYERNENI/SSC.git
+   cd SSC
+   ```
 
-```bash
-python3 -m nadi add Ramesh "seene me dard hai, saans phool raha hai"
-python3 -m nadi queue
-python3 -m nadi next
-python3 -m nadi serve              # then open http://localhost:8000
-```
+2. Open the app playground package in Xcode:
 
-## How it works
+   ```sh
+   open Torch.swiftpm
+   ```
 
-```
-patient's words -> parser -> engine -> queue (SQLite) -> CLI / dashboard
- (EN/Hinglish/     symptoms    Bayes +     re-prioritises    sickest first
-  Telugu)          + negations red flags   + aging
-```
+   Or in Finder, double-click `Torch.swiftpm`. Xcode opens it like a
+   normal project. This format was chosen over a plain `.xcodeproj` because
+   it is the Swift Student Challenge submission format, it opens and runs
+   the same way in Xcode, and there is no project file to break.
 
-**Parser** (`nadi/parser.py`) - longest-phrase matching over a
-hand-built lexicon in three languages. It handles negations
-(*"bukhar nahi hai"*, *"jvaram ledu"*), durations (*"3 din se"*,
-*"2 hafte"*), severity words, and age/sex. Deliberately simple:
-when it gets something wrong, you can see exactly why.
+3. Pick a destination at the top of Xcode: your iPhone if it is plugged
+   in or paired, or any iPhone simulator.
 
-**Engine** (`nadi/engine.py`) - naive Bayes, written from scratch:
+4. Press Run (Cmd+R).
 
-```
-P(condition | symptoms) ~ P(condition) x product of P(symptom | condition)
-```
+5. First time you record, iOS asks for microphone permission. Allow it.
+   The permission text is declared in `Torch.swiftpm/Package.swift`
+   (the `microphone` capability), which is how app playgrounds declare
+   `NSMicrophoneUsageDescription`.
 
-computed in log space so nothing underflows. Negated symptoms count
-as weaker negative evidence. The triage score is the *expected
-severity* - sum of P(condition) x severity(condition) - because a 60%
-chance of something dangerous should outrank a 90% chance of
-something mild. On top of the probabilities sits a **red-flag
-layer**: chest pain + breathlessness, snakebite, fever + neck
-stiffness and friends escalate to URGENT no matter what the model
-says. Some combinations should never wait in a queue just because
-a probability said so.
+6. Test the real torch on a real iPhone. The simulator has no flashlight,
+   so Torch Mode shows a note there instead of crashing. Recording works
+   in the simulator if your Mac has a microphone.
 
-Every assessment comes with reasons, not just a number:
-
-```
-why this priority:
-  - Chest pain with breathlessness - possible cardiac emergency
-  - Most consistent with Possible heart attack (97% of the probability mass)
-  - 'sweating' points towards Possible heart attack
-```
-
-**Knowledge base** (`nadi/knowledge.py`) - 17 conditions that
-actually show up in rural India (malaria, dengue, typhoid,
-pneumonia, TB, snakebite, heat stroke, pre-eclampsia, etc.) with
-priors, symptom likelihoods, severity and next steps. It all lives
-in one readable file on purpose: a doctor reviewing this project
-should be able to argue with the numbers without reading the engine.
-
-**Queue** (`nadi/queue.py`) - SQLite, one file, survives power
-cuts. Order is always recomputed from score + waiting time
-(patients gain a little priority every minute, so nobody medium
-waits forever behind new arrivals).
-
-**Dashboard** (`nadi/dashboard.py`) - stdlib `http.server`, one
-page, big readable cards. Meant to run on the clinic laptop or a
-phone hotspot.
-
-## Tests
-
-```bash
-python3 -m unittest discover -s tests
-# all tests pass
-```
-
-Parser tests cover all three languages and negations; engine tests
-cover red-flag overrides, probability sanity and queue ordering;
-security tests cover XSS escaping, CSRF, rate limits, oversized
-bodies, SQL injection, security headers, and that no emoji (in
-fact, no non-ASCII at all) exists anywhere in the codebase.
-
-## Security and hosting
-
-The dashboard binds localhost by default and is meant to sit
-behind a reverse proxy that terminates HTTPS (Caddy gives free
-automatic certificates). In the app itself: HTML escaping
-everywhere, CSRF tokens on forms, parameterised SQL, per-IP
-rate limits, request size caps, strict security headers
-(CSP, HSTS when HTTPS, frame denial, nosniff), an optional
-dashboard password via `NADI_DASHBOARD_PASSWORD`, and a
-`/healthz` endpoint that exposes no patient data.
-
-[DEPLOY.md](DEPLOY.md) has the full free-hosting walkthrough
-(AWS EC2 on credits/free tier, security group, systemd, Caddy
-HTTPS, billing alarms), ready-made configs in `deploy/`, a
-checklist mapping each attack class - SSL stripping, request
-smuggling, XSS, SQL injection, CSRF, clickjacking, slowloris -
-to its mitigation, and an honest list of what is still not
-covered. Nothing is hack-proof; this is defence in depth.
-
-## Honest limitations
-
-- **This is a triage aid, not a diagnosis.** It decides queue
-  order and suggests next steps. Clinical judgement always wins,
-  and the app says so on every screen.
-- The priors and likelihoods are rough hand-set estimates, not
-  measured epidemiology. They're good enough to rank a queue;
-  they are not good enough to publish.
-- Naive Bayes assumes symptoms are independent. They aren't.
-  It works anyway for ranking, which is a known and slightly
-  embarrassing property of naive Bayes.
-- The lexicon covers common phrasings in Hinglish and romanised
-  Telugu. Real patients will find ways to say things it misses.
-  Every miss is a one-line fix in `knowledge.py`.
-- No vitals yet (BP, SpO2, temperature). A Rs. 500 pulse oximeter
-  reading would improve this more than any model tweak.
-
-## What I'd build next
-
-- [ ] Vitals input (BP / SpO2 / temperature) feeding the red flags
-- [ ] Voice input for health workers who'd rather speak than type
-- [ ] Telugu script (not just romanised) + Hindi script
-- [ ] Learn priors from a clinic's own anonymised visit history
-- [ ] Print a referral slip with the reasoning trace
+If Xcode asks about signing when running on your iPhone, select your
+personal team under Signing & Capabilities. A free Apple ID team is enough
+for running on your own device.
 
 ## Project structure
 
-```
-nadi/
-|-- nadi/
-|   |-- knowledge.py   # conditions, lexicon, red flags (edit me!)
-|   |-- parser.py      # EN / Hinglish / Telugu symptom parsing
-|   |-- engine.py      # naive Bayes + red flags + scoring
-|   |-- queue.py       # SQLite patient queue with aging
-|   |-- cli.py         # assess / add / queue / next / demo / serve
-|   `-- dashboard.py   # stdlib web dashboard
-|-- data/sample_patients.json
-|-- deploy/            # systemd + Caddy/nginx configs
-|-- DEPLOY.md          # free hosting + security checklist
-`-- tests/             # stdlib unittest
+```text
+Torch.swiftpm/
+  Package.swift       App playground definition, mic permission, accent colour
+  TorchApp.swift      App entry point
+  ContentView.swift   Tab bar: Shelf, Torch, Shadows
+  CapsuleView.swift   The shelf of story cards
+  RecordView.swift    One question, one tap, they talk
+  TorchModeView.swift Real flashlight plus question cards
+  ShadowView.swift    Shadow-puppet guides
+  Models.swift        Story model and the question list
+  Store.swift         Storage, recorder, player, flashlight
+  Theme.swift         Night colours and Liquid Glass helpers
 ```
 
-Built by a CS student who thinks the most useful AI is the kind
-that still works when the internet doesn't.
+## Honest prototype status
+
+- Recording, playback, storage, flashlight, and all screens are real code,
+  not mockups. There are no dead buttons.
+- It has not been compiled yet. It was written carefully against
+  conservative SwiftUI (iOS 17+) with Liquid Glass behind availability
+  checks, but the first Xcode run is the true test. If something does not
+  compile, it should be a small fix, not a redesign.
+- No app icon asset yet. The playground uses a placeholder icon with the
+  orange accent colour. A warm glow on near-black is the plan.
+- Transcription, anniversary playback, and a family-tree shelf are roadmap,
+  not in this prototype.
+
+## Roadmap
+
+- On-device transcription with the Speech framework, so stories are
+  searchable and readable
+- "Play one tonight" shuffle
+- Anniversary playback ("One year ago today, Ammamma told this story")
+- A real app icon and a final name
+- Essay and three-minute demo for the Swift Student Challenge

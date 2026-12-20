@@ -1,6 +1,5 @@
-__pycache__/
-*.py[cod]
-*.db
-.venv/
-.env
-backup-*.db
+.DS_Store
+xcuserdata/
+*.xcuserstate
+DerivedData/
+.build/
