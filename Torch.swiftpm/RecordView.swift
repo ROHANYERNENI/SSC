@@ -9,6 +9,7 @@ struct RecordView: View {
     @State var question: String
     @State private var person = ""
     @State private var finished: (url: URL, duration: TimeInterval)?
+    @State private var saved = false
 
     var body: some View {
         ZStack {
@@ -83,6 +84,13 @@ struct RecordView: View {
             .padding(20)
         }
         .presentationDetents([.large])
+        .onDisappear {
+            // Swiping the sheet away should not leave a recording
+            // running or a half-finished file behind.
+            if !saved {
+                recorder.cancel()
+            }
+        }
     }
 
     private var recordButton: some View {
@@ -90,6 +98,9 @@ struct RecordView: View {
             if recorder.isRecording {
                 finished = recorder.stop()
             } else {
+                if let finished {
+                    try? FileManager.default.removeItem(at: finished.url)
+                }
                 finished = nil
                 recorder.start(to: store.newRecordingURL())
             }
@@ -129,6 +140,7 @@ struct RecordView: View {
             duration: finished.duration,
             fileName: finished.url.lastPathComponent
         ))
+        saved = true
         dismiss()
     }
 }

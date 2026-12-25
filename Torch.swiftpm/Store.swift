@@ -139,15 +139,17 @@ final class Recorder: ObservableObject {
     }
 
     func cancel() {
-        if let result = stop() {
-            try? FileManager.default.removeItem(at: result.url)
+        _ = stop()
+        if let url = currentURL {
+            try? FileManager.default.removeItem(at: url)
         }
+        currentURL = nil
     }
 }
 
 // Plays one story at a time.
 @MainActor
-final class Player: ObservableObject {
+final class Player: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var playingID: UUID?
     private var player: AVAudioPlayer?
 
@@ -162,10 +164,18 @@ final class Player: ObservableObject {
             try session.setCategory(.playback, mode: .default)
             try session.setActive(true)
             player = try AVAudioPlayer(contentsOf: url)
+            player?.delegate = self
             player?.play()
             playingID = story.id
         } catch {
             playingID = nil
+        }
+    }
+
+    // Without this the button stays on "stop" after the story ends.
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor in
+            self.playingID = nil
         }
     }
 }
@@ -183,6 +193,9 @@ final class TorchLight: ObservableObject {
         guard let device = AVCaptureDevice.default(for: .video), device.hasTorch else { return }
         do {
             try device.lockForConfiguration()
+            // Always unlock, even if turning the torch on throws,
+            // or the camera stays locked for the rest of the session.
+            defer { device.unlockForConfiguration() }
             if device.torchMode == .on {
                 device.torchMode = .off
                 isOn = false
@@ -190,7 +203,6 @@ final class TorchLight: ObservableObject {
                 try device.setTorchModeOn(level: 0.7)
                 isOn = true
             }
-            device.unlockForConfiguration()
         } catch {
             isOn = false
         }
